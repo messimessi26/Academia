@@ -84,7 +84,9 @@ a{color:var(--accText)}
 .exbody{padding:0 0 10px}
 .note{width:100%;border:0;background:transparent;font-size:15px;color:var(--text);padding:4px 0 10px;resize:none}
 .note::placeholder{color:var(--muted)}
-.sethead,.setr{display:grid;grid-template-columns:52px 1fr 1fr 1fr 34px;gap:8px;align-items:center}
+.sethead,.setr{display:grid;grid-template-columns:52px 1fr 1fr 34px;gap:8px;align-items:center}
+.durbtn{border:0;background:transparent;padding:0;color:inherit;font:inherit;cursor:pointer;width:100%}
+button.stat.durbtn{background:var(--soft);border-radius:14px;padding:10px 12px}
 .sethead{font-size:12px;color:var(--muted);text-align:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .setr{padding:8px 0;border-bottom:1px solid var(--line)}
 .circ{width:46px;height:46px;border-radius:50%;border:2px solid var(--c);background:transparent;display:flex;align-items:center;justify-content:center}
@@ -426,7 +428,11 @@ function finalizar(){
   if(!exs.length){if(confirm('Nenhuma série foi marcada como feita. Descartar este treino?')){S.ativo=null;stopTimer();commit();}return;}
   var pend=a.ex.reduce(function(n,e){return n+e.sets.filter(function(s){return !s.ok;}).length;},0);
   if(pend&&!confirm(pend+' série(s) não foram marcadas e não entram no histórico. Finalizar mesmo assim?'))return;
-  var nid=uid();S.sessoes.push({id:nid,data:a.data,treino:a.treino,treinoNome:a.nome,cor:a.cor,ex:exs,min:Math.round((Date.now()-a.inicio)/60000)});
+  var min=Math.round((Date.now()-a.inicio)/60000);
+  // esqueceu de finalizar? treino aberto por mais de 2h30 pergunta quanto tempo foi de verdade
+  if(min>150){var r=prompt('Este treino ficou aberto por '+Math.floor(min/60)+'h'+pad(min%60)+'. Parece que você esqueceu de finalizar.\nQuantos minutos você treinou de verdade?','60');
+    var rm=parseInt(String(r||'').replace(/\D/g,''),10);if(rm>0&&rm<600)min=rm;}
+  var nid=uid();S.sessoes.push({id:nid,data:a.data,treino:a.treino,treinoNome:a.nome,cor:a.cor,ex:exs,min:min});
   // o treino passa a abrir com os valores de hoje (carga e reps da última vez)
   if(t)t.ex=a.ex.map(function(e){return {id:e.id||uid(),nome:e.nome,nota:e.nota||'',sets:e.sets.map(function(s){return {carga:s.carga,reps:s.reps,desc:s.desc};})};});
   ui.sel=a.data;S.ativo=null;stopTimer();commit();location.hash='resumo/'+nid;
@@ -616,7 +622,7 @@ function vResumo(id){
     '<div class="stat"><div class="l">Volume total</div><div class="v">'+n0(n.vol)+' kg</div>'+delta(n.vol,p&&p.vol,n0,' kg')+'</div>'+
     '<div class="stat"><div class="l">Séries</div><div class="v">'+n.series+'</div>'+delta(n.series,p&&p.series,n0)+'</div>'+
     '<div class="stat"><div class="l">Repetições</div><div class="v">'+n.reps+'</div>'+delta(n.reps,p&&p.reps,n0)+'</div>'+
-    '<div class="stat"><div class="l">Duração</div><div class="v">'+(n.min?n.min+' min':'—')+'</div>'+(n.min&&p&&p.min?delta(n.min,p.min,n0,' min'):'')+'</div></div>'+
+    '<button class="stat durbtn" data-act="ajMin" data-id="'+s.id+'" style="text-align:left" aria-label="Duração: '+(n.min||0)+' minutos. Toque para corrigir"><div class="l">Duração ✎</div><div class="v">'+(n.min?n.min+' min':'—')+'</div>'+(n.min&&p&&p.min?delta(n.min,p.min,n0,' min'):'')+'</button></div>'+
     '<div class="small">Exercícios: <b>'+n.ex+'</b> · maior carga do dia: <b>'+n1(n.kgMax)+' kg</b>'+(n.min?' · ritmo: <b>'+n0(n.vol/n.min)+' kg/min</b>':'')+'</div>'+
     '<div class="preview">🔥 Gasto estimado do treino: <b style="color:var(--text);font-size:16px">≈ '+n0(kcalMusc(s))+' kcal</b><br><span class="small">'+(s.min>=10&&s.min<=240?s.min+' min de musculação × '+n1(kcalPorMin())+' kcal/min (MET 5, com '+n1(pesoAtual()||75)+' kg'+(pesoAtual()?'':' — anote seu peso em Corpo')+')':'Sem duração confiável: usei o valor de “kcal por treino” da previsão ('+n0(+S.prev.kcalTreino||300)+'), que você pode mudar em Corpo.')+'. Entra no balanço de calorias do dia.</span></div></section>';
   if(rec.length)h+='<section class="card"><h2>🏆 Recordes de carga</h2><ul class="list">'+rec.map(function(r){return '<li><span class="n">'+esc(r.nome)+'</span><span class="v pos">'+n1(r.kg)+' kg <span class="small">(antes '+n1(r.antes)+')</span></span></li>';}).join('')+'</ul></section>';
@@ -658,7 +664,7 @@ function vTreino(tid){
   var on=S.ativo&&S.ativo.treino===tid,other=S.ativo&&!on,list=exList(tid),c=corHex(t.cor),st=on?ativoStats():{vol:0,n:0};
   var h='<div style="--c:'+c+'"><div class="tdhead"><a class="circbtn" href="#treinos" aria-label="Voltar para treinos">'+DOWN+'</a><h1>'+esc(t.nome)+'</h1>'+
     (on?'<button class="go" data-act="finalizar">Finalizar</button>':'<button class="go" data-act="iniciar" data-id="'+t.id+'">Iniciar</button>')+'</div>'+
-    '<div class="tdstats"><div><span>Duração</span><b class="dur" data-dur>'+(on?mmss((Date.now()-S.ativo.inicio)/1000):'00:00')+'</b></div><div><span>Volume</span><b>'+n0(st.vol)+' kg</b></div><div><span>Séries</span><b>'+st.n+'</b></div></div>'+
+    '<div class="tdstats"><div>'+(on?'<button class="durbtn" data-act="ajInicio" aria-label="Duração do treino. Toque para corrigir a hora de início"><span>Duração ✎</span><b class="dur" data-dur>'+mmss((Date.now()-S.ativo.inicio)/1000)+'</b></button>':'<span>Duração</span><b class="dur" data-dur>00:00</b>')+'</div><div><span>Volume</span><b>'+n0(st.vol)+' kg</b></div><div><span>Séries</span><b>'+st.n+'</b></div></div>'+
     (on?'<div class="small" style="text-align:center;margin:-8px 0 8px">🔥 ≈ <b data-kcal>'+n0(kcalPorMin()*(Date.now()-S.ativo.inicio)/60000)+'</b> kcal gastas até agora</div>':'')+
     (on&&S.ativo.data!==TODAY?'<div class="preview" style="margin:8px 0">Registrando o treino de <b>'+fmtD(S.ativo.data,true)+'</b>. Marque as séries que você fez e toque em Finalizar.</div>':'')+
     (other?'<div class="preview" style="margin:8px 0">Você está com o treino <b>'+esc(S.ativo.nome)+'</b> em andamento. <a href="#t/'+S.ativo.treino+'">Voltar para ele</a></div>':'')+
@@ -667,11 +673,10 @@ function vTreino(tid){
     return '<div data-xi="'+xi+'"><div class="exrow"><span class="av">'+esc(iniciais(e.nome))+'</span><button class="exname'+(open?' open':'')+'" data-act="toggleEx" data-id="'+e.id+'">'+esc(e.nome)+'</button>'+
       '<button class="kebab" data-act="menuEx" aria-label="Opções de '+esc(e.nome)+'">'+DOTS+'</button><button class="chev" data-act="toggleEx" data-id="'+e.id+'" aria-label="'+(open?'Fechar':'Abrir')+' '+esc(e.nome)+'" aria-expanded="'+open+'">'+(open?DOWN:RIGHT)+'</button></div>'+
       (open?'<div class="exbody"><textarea class="note" rows="1" data-note placeholder="Adicione anotações sobre o exercício...">'+esc(e.nota||'')+'</textarea>'+
-        '<div class="sethead"><span></span><span>Peso</span><span>Reps</span><span>Descanso</span><span></span></div>'+
+        '<div class="sethead"><span></span><span>Peso</span><span>Reps</span><span></span></div>'+
         e.sets.map(function(s,si){return '<div class="setr'+(s.ok?' done':'')+'" data-si="'+si+'"><button class="circ" data-act="okSet" aria-pressed="'+!!s.ok+'" aria-label="Série '+(si+1)+' feita">'+(s.ok?CHECK:'')+'</button>'+
           '<button type="button" class="pillbtn" data-act="pad" data-f="carga" aria-label="Peso da série '+(si+1)+': '+n1(s.carga)+' kg">'+n1(s.carga)+'<em>kg</em></button>'+
           '<button type="button" class="pillbtn" data-act="pad" data-f="reps" aria-label="Repetições da série '+(si+1)+': '+s.reps+'">'+s.reps+'</button>'+
-          '<button type="button" class="pillbtn" data-act="pad" data-f="desc" aria-label="Descanso da série '+(si+1)+': '+(s.desc||0)+' segundos">'+(s.desc?s.desc+'<em>s</em>':'—')+'</button>'+
           '<button class="kebab" data-act="menuSet" aria-label="Opções da série '+(si+1)+'">'+DOTS+'</button></div>';}).join('')+
         '<button class="addset" data-act="addSet"><span style="font-size:22px;line-height:1">+</span> Adicionar Série</button></div>':'')+'</div>';}).join('');
   h+='<button class="addex" data-act="addEx"><span class="plus">+</span><span style="flex:1">Adicionar Exercício</span>'+RIGHT+'</button></div>';
@@ -930,6 +935,15 @@ document.addEventListener('click',function(e){
   case 'iniciar':if(S.ativo){if(S.ativo.treino===t.dataset.id){location.hash='t/'+t.dataset.id;return;}if(!confirm('Você já está com o '+S.ativo.nome+' em andamento. Descartar ele e começar este?'))return;}
     iniciar(t.dataset.id);var ft=treinoById(t.dataset.id);if(ft&&ft.ex[0])ui.open[ft.ex[0].id]=true;commit();location.hash='t/'+t.dataset.id;return;
   case 'finalizar':finalizar();return;
+  // corrigir a hora em que o treino começou (o tempo passa a contar dali)
+  case 'ajInicio':if(!S.ativo)return;var di=new Date(S.ativo.inicio),ri=prompt('Que horas você começou o treino? (ex.: 18:30)',pad(di.getHours())+':'+pad(di.getMinutes()));if(ri==null)return;
+    var mi=/^(\d{1,2})[:h.]?(\d{2})$/.exec(String(ri).trim());if(!mi||+mi[1]>23||+mi[2]>59){alert('Use o formato hora:minuto, por exemplo 18:30.');return;}
+    var ni=new Date(di.getTime());ni.setHours(+mi[1],+mi[2],0,0);if(ni.getTime()>Date.now())ni.setDate(ni.getDate()-1);
+    if(Date.now()-ni.getTime()>12*3600000){alert('Esse horário deixaria o treino com mais de 12 horas. Confira a hora.');return;}
+    S.ativo.inicio=ni.getTime();commit();return;
+  // corrigir a duração de um treino já finalizado
+  case 'ajMin':var ss=S.sessoes.find(function(x){return x.id===t.dataset.id;});if(!ss)return;var rmin=prompt('Quantos minutos durou esse treino?',String(ss.min||60));if(rmin==null)return;
+    var vm=parseInt(String(rmin).replace(/\D/g,''),10);if(!(vm>0&&vm<600)){alert('Informe os minutos, por exemplo 60.');return;}ss.min=vm;commit();return;
   case 'cdTipo':ui.cd.tipo=t.dataset.k;render();return;
   case 'cdInt':ui.cd.int=t.dataset.k;render();return;
   case 'cardioDia':ui.cd.data=ui.sel;return; // o link segue para #cardio
@@ -952,7 +966,7 @@ document.addEventListener('click',function(e){
   case 'toggleEx':ui.open[t.dataset.id]=!ui.open[t.dataset.id];render();return;
   case 'okSet':if(!ex||!sw)return;
     if(!(S.ativo&&S.ativo.treino===R.arg)){if(S.ativo&&!confirm('Você já está com o '+S.ativo.nome+' em andamento. Descartar ele e começar este?'))return;iniciar(R.arg);list=exList(R.arg);ex=list[+xw.dataset.xi];}
-    var se=ex.sets[+sw.dataset.si];se.ok=!se.ok;commit();if(se.ok)startTimer(+se.desc||0);return;
+    var se=ex.sets[+sw.dataset.si];se.ok=!se.ok;commit();return;
   case 'pad':if(ex&&sw)openPad(+xw.dataset.xi,+sw.dataset.si,t.dataset.f);return;
   case 'menuDia':openSheet('<h2>'+(ui.dia===TODAY?'Hoje':fmtD(ui.dia,true))+'</h2><button class="opt" data-act="copiarPlano">📋 Copiar plano de dieta</button><button class="opt" data-act="copiarOntem">↩️ Copiar o dia anterior</button><a class="opt" href="#comida/refeicoes" style="text-decoration:none;color:inherit">⚡ Refeições padrão</a>',{});return;
   case 'pesoRapido':openSheet('<h2>Peso de hoje</h2><label class="field">Peso (kg)<input class="in num" id="rnInput" inputmode="decimal" placeholder="'+(pesoAtual()?n1(pesoAtual()):'ex.: 82,5')+'" style="font-size:22px;height:56px"></label><button class="opt" data-act="pesoOk" style="background:var(--acc);color:#fff;justify-content:center">Salvar</button>',{});refocus('rnInput');return;
