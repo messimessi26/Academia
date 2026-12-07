@@ -603,8 +603,8 @@ function vInicio(){
   // 3) treino de hoje
   var sg=sugerido(),feitos=treinosNoDia(TODAY);
   if(!S.ativo){
-    if(feitos.length)h+=feitos.map(function(s){return '<a class="banner" href="#resumo/'+s.id+'" style="--c:'+corHex(s.cor)+'"><div><div style="font-size:13px;opacity:.85">Treino de hoje feito ✓</div><b style="font-size:18px">'+esc(s.treinoNome)+'</b> · '+n0(volume(s))+' kg · 🔥 '+n0(kcalMusc(s))+' kcal</div><span class="btn sm" style="background:#fff;color:#111;border:0">Resumo</span></a>';}).join('');
-    else if(sg)h+='<section class="card" style="padding:12px"><div class="tiles" style="grid-template-columns:1fr">'+tile(sg)+'</div><button class="btn primary" data-act="iniciar" data-id="'+sg.id+'" style="background:'+corHex(sg.cor)+';border-color:'+corHex(sg.cor)+'">▶ Iniciar '+esc(sg.nome)+'</button></section>';}
+    if(feitos.length)h+=feitos.map(function(s){return '<a class="banner" href="#resumo/'+s.id+'" style="--c:'+corHex(s.cor)+'"><div><div style="font-size:13px;opacity:.85">Treino de hoje feito ✓</div><b style="font-size:18px">'+esc(s.treinoNome)+'</b> · '+n0(volume(s))+' kg · 🔥 '+n0(kcalMusc(s))+' kcal</div><span class="btn sm" style="background:#fff;color:#111;border:0">Resumo</span></a>';}).join('');}
+  // (sem sugestão de um treino específico no Início: escolha o treino na aba Treinos)
   // 4) só aparece se tiver algo
   var cdh=cardioNoDia(TODAY);
   if(cdh.length)h+='<section class="card"><div class="head"><h2>🏃 Cardio de hoje</h2><b>≈ '+n0(cdh.reduce(function(a,c){return a+c.kcal;},0))+' kcal</b></div><div class="small">'+cdh.map(function(c){return esc(cardioTxt(c));}).join('<br>')+'</div></section>';
@@ -749,9 +749,12 @@ function vCorpo(sub){
   if(tab==='historico')h+='<section class="card"><div class="head"><h2>Treinos feitos</h2>'+(ss.length?'<a class="btn sm" href="#evolucao">📈 Evolução</a>':'')+'</div>'+(ss.length?'<ul class="list">'+ss.slice(0,40).map(function(s){return '<li><i style="width:10px;height:10px;border-radius:50%;background:'+corHex(s.cor)+';flex-shrink:0"></i><span class="n"><b>'+fmtD(s.data)+'</b> · '+esc(s.treinoNome)+'</span><span class="v">'+n0(volume(s))+' kg'+(s.min?' · '+s.min+' min':'')+'</span><button class="del" data-act="delSessao" data-id="'+s.id+'" aria-label="Excluir treino de '+fmtD(s.data)+'">'+TRASH+'</button></li>';}).join('')+'</ul>':'<div class="empty">Nenhum treino finalizado ainda.</div>')+'</section>';
   return h;
 }
-function formCd(){var f=ui.cd;return {tipo:f.tipo,min:pnum(f.min),vel:pnum(f.vel),inc:pnum(f.inc),int:f.int,dist:pnum(f.dist),fc:pnum(f.fc)};}
+function formCd(){var f=ui.cd;return {tipo:f.tipo,min:pnum(f.min),vel:pnum(f.vel),inc:pnum(f.inc),int:f.int,dist:pnum(f.dist),fc:pnum(f.fc),relogio:pnum(f.relogio)};}
 function cdPrevHtml(){
   var c=formCd(),kg=pesoAtual(),e=cardioCalc(c,kg);
+  // calorias do relógio: valem no lugar da estimativa
+  if(c.relogio>0)return '⌚ <b style="font-size:18px;color:var(--text)">'+n0(c.relogio)+' kcal</b> do relógio'+(c.min?' · '+n1(c.relogio/c.min)+' kcal/min':'')+
+    '<br><span class="small">Vou usar o número do relógio.'+(c.min&&(c.vel>0||!temVel(c.tipo))?' A estimativa pelo cálculo seria ≈ '+n0(e.kcal)+' kcal.':'')+'</span>';
   if(!c.min)return 'Preencha a duração para ver a estimativa.';
   var pace=temVel(c.tipo)&&c.vel>0?mmss(3600/c.vel):'';
   return '≈ <b style="font-size:18px;color:var(--text)">'+n0(e.kcal)+' kcal</b>'+(e.dist?' · '+n1(e.dist)+' km':'')+(pace?' · ritmo '+pace+'/km':'')+' · '+n1(e.kcal/c.min)+' kcal/min'+
@@ -762,7 +765,8 @@ function vCardio(){
     '<div class="fields"><label class="field">Data<input type="date" data-cd="data" value="'+esc(f.data)+'"></label><label class="field">Duração (min)<input class="num" inputmode="decimal" data-cd="min" id="cd-min" value="'+esc(f.min)+'" placeholder="30"></label>'+
     (temVel(f.tipo)?'<label class="field">Velocidade (km/h)<input class="num" inputmode="decimal" data-cd="vel" value="'+esc(f.vel)+'" placeholder="6,0"></label><label class="field">Inclinação (%)<input class="num" inputmode="decimal" data-cd="inc" value="'+esc(f.inc)+'" placeholder="0"></label>'
       :'<label class="field">Nível / carga do aparelho<input type="text" data-cd="nivel" value="'+esc(f.nivel)+'" placeholder="opcional"></label><label class="field">Distância (km)<input class="num" inputmode="decimal" data-cd="dist" value="'+esc(f.dist)+'" placeholder="opcional"></label>')+
-    '<label class="field">FC média (bpm)<input class="num" inputmode="numeric" data-cd="fc" value="'+esc(f.fc)+'" placeholder="opcional"><span class="hint">Opcional, do relógio</span></label></div>'+
+    '<label class="field">FC média (bpm)<input class="num" inputmode="numeric" data-cd="fc" value="'+esc(f.fc)+'" placeholder="opcional"><span class="hint">Opcional, do relógio</span></label>'+
+    '<label class="field">Calorias do relógio (kcal)<input class="num" inputmode="numeric" data-cd="relogio" value="'+esc(f.relogio||'')+'" placeholder="opcional"><span class="hint">Se preencher, vale no lugar da estimativa</span></label></div>'+
     (temVel(f.tipo)?'':'<div><div class="small" style="margin-bottom:6px">Intensidade</div><div class="chips">'+CINT.map(function(x){return '<button class="chip" data-act="cdInt" data-k="'+x[0]+'" aria-pressed="'+(f.int===x[0])+'">'+x[1]+'</button>';}).join('')+'</div></div>')+
     '<div class="preview" id="cdPrev">'+cdPrevHtml()+'</div><button class="btn primary" data-act="salvarCardio">Salvar cardio</button></section>';
   var all=(S.cardio||[]).slice().sort(function(a,b){return a.data<b.data?1:-1;});
@@ -772,7 +776,7 @@ function vCardio(){
   if(all.length){var lab=[],val=[],mins=[];for(var k=7;k>=0;k--){var ws=addDays(dom,-7*k),we=addDays(ws,6),l=all.filter(function(c){return c.data>=ws&&c.data<=we;});lab.push(fmtD(ws));val.push(Math.round(sum(l,'kcal')));mins.push(sum(l,'min'));}
     h+='<div class="small">Calorias de cardio por semana</div>'+chart(lab,[{name:'kcal por semana',c:'#E11D48',bar:true,v:val}],{bars:true,zero:true,unit:' kcal'});}
   h+='</section>';
-  h+='<section class="card"><h2>Histórico</h2>'+(all.length?'<ul class="list">'+all.slice(0,60).map(function(c){return '<li><span class="n"><b>'+fmtD(c.data)+'</b> · '+esc(cardioTxt(c))+(c.fc?' · '+c.fc+' bpm':'')+'</span><span class="v">≈ '+n0(c.kcal)+' kcal</span><button class="del" data-act="delCardio" data-id="'+c.id+'" aria-label="Excluir cardio de '+fmtD(c.data)+'">'+TRASH+'</button></li>';}).join('')+'</ul>':'<div class="empty">Nenhum cardio registrado ainda.</div>')+'</section>';
+  h+='<section class="card"><h2>Histórico</h2>'+(all.length?'<ul class="list">'+all.slice(0,60).map(function(c){return '<li><span class="n"><b>'+fmtD(c.data)+'</b> · '+esc(cardioTxt(c))+(c.fc?' · '+c.fc+' bpm':'')+'</span><span class="v">'+(c.relogio?'⌚ '+n0(c.kcal)+' kcal':'≈ '+n0(c.kcal)+' kcal')+'</span><button class="del" data-act="delCardio" data-id="'+c.id+'" aria-label="Excluir cardio de '+fmtD(c.data)+'">'+TRASH+'</button></li>';}).join('')+'</ul>':'<div class="empty">Nenhum cardio registrado ainda.</div>')+'</section>';
   h+='<div style="margin:0 4px 14px">'+info('Esteira e rua: equações do ACSM (velocidade e inclinação). Outros aparelhos: METs do Compêndio de Atividades Físicas. Com FC: fórmula de Keytel. O número do painel do aparelho costuma ser diferente: use como referência.')+'</div>';
   return h;
 }
@@ -949,10 +953,10 @@ document.addEventListener('click',function(e){
   case 'cardioDia':ui.cd.data=ui.sel;return; // o link segue para #cardio
   case 'cardioHoje':ui.cd.data=TODAY;return;
   case 'salvarCardio':var fc0=formCd();if(!(fc0.min>0)){alert('Preencha a duração em minutos.');refocus('cd-min');return;}
-    if(temVel(fc0.tipo)&&!(fc0.vel>0)&&!fc0.fc){alert('Preencha a velocidade (km/h) para estimar as calorias.');return;}
-    var kgc=pesoAtual(),ec=cardioCalc(fc0,kgc);
-    S.cardio.push({id:uid(),data:ui.cd.data||TODAY,tipo:fc0.tipo,min:fc0.min,vel:temVel(fc0.tipo)?fc0.vel:0,inc:temVel(fc0.tipo)?fc0.inc:0,int:temVel(fc0.tipo)?'':fc0.int,nivel:temVel(fc0.tipo)?'':ui.cd.nivel,dist:Math.round(ec.dist*100)/100,fc:fc0.fc,kcal:Math.round(ec.kcal),kg:kgc||75});
-    ui.cd.min='';ui.cd.fc='';ui.cd.dist='';commit();return;
+    if(temVel(fc0.tipo)&&!(fc0.vel>0)&&!fc0.fc&&!(fc0.relogio>0)){alert('Preencha a velocidade (km/h) ou as calorias do relógio.');return;}
+    var kgc=pesoAtual(),ec=cardioCalc(fc0,kgc),rel=fc0.relogio>0;
+    S.cardio.push({id:uid(),data:ui.cd.data||TODAY,tipo:fc0.tipo,min:fc0.min,vel:temVel(fc0.tipo)?fc0.vel:0,inc:temVel(fc0.tipo)?fc0.inc:0,int:temVel(fc0.tipo)?'':fc0.int,nivel:temVel(fc0.tipo)?'':ui.cd.nivel,dist:Math.round((ec.dist||0)*100)/100,fc:fc0.fc,kcal:Math.round(rel?fc0.relogio:ec.kcal),relogio:rel,kg:kgc||75});
+    ui.cd.min='';ui.cd.fc='';ui.cd.dist='';ui.cd.relogio='';commit();return;
   case 'delCardio':var dc=S.cardio.find(function(x){return x.id===t.dataset.id;});if(dc&&confirm('Excluir este cardio?')){S.cardio.splice(S.cardio.indexOf(dc),1);commit();}return;
   case 'selDia':ui.sel=t.dataset.d;render();return;
   case 'evo':ui.evo=t.dataset.id;render();return;
